@@ -1,0 +1,91 @@
+import React from 'react';
+import {
+  Activity,
+  Atom,
+  BatteryCharging,
+  Bolt,
+  BookOpen,
+  Bot,
+  Clock,
+  Clover,
+  Cpu,
+  Crosshair,
+  Crown,
+  Diamond,
+  Dices,
+  Disc,
+  FastForward,
+  Flame,
+  FlaskConical,
+  Gauge,
+  Gem,
+  Hammer,
+  Infinity as InfinityIcon,
+  Layers,
+  Magnet,
+  MousePointerClick,
+  Network,
+  Orbit,
+  Radio,
+  Repeat,
+  ShieldCheck,
+  Sparkles,
+  Stars,
+  Sun,
+  Timer,
+  TrendingUp,
+  Workflow,
+  Zap,
+} from 'lucide-react';
+
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  Activity,
+  Atom,
+  BatteryCharging,
+  Bolt,
+  BookOpen,
+  Bot,
+  Clock,
+  Clover,
+  Cpu,
+  Crosshair,
+  Crown,
+  Diamond,
+  Dices,
+  Disc,
+  FastForward,
+  Flame,
+  FlaskConical,
+  Gauge,
+  Gem,
+  Hammer,
+  Infinity: InfinityIcon,
+  Layers,
+  Magnet,
+  MousePointerClick,
+  Network,
+  Orbit,
+  Radio,
+  Repeat,
+  ShieldCheck,
+  Sparkles,
+  Stars,
+  Sun,
+  Timer,
+  TrendingUp,
+  Workflow,
+  Zap,
+};
+
+interface GameIconProps {
+  name: string;
+  className?: string;
+}
+
+export const GameIcon: React.FC<GameIconProps> = ({
+  name,
+  className = 'w-5 h-5',
+}) => {
+  const IconComp = ICON_MAP[name] ?? Sparkles;
+  return <IconComp className={className} />;
+};

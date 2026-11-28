@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-base: #eef4ff;
+  --bg-elevated: rgba(255, 255, 255, 0.88);
+  --bg-card: rgba(255, 255, 255, 0.94);
+  --bg-subtle: rgba(224, 231, 255, 0.55);
+  --bg-canvas: #e6eeff;
+  --border-primary: rgba(99, 102, 241, 0.24);
+  --border-strong: rgba(124, 58, 237, 0.45);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-cyan: #0284c7;
+  --accent-blue: #4f46e5;
+  --accent-violet: #7c3aed;
+  --glow-cyan: rgba(14, 165, 233, 0.28);
+  --glow-violet: rgba(124, 58, 237, 0.28);
+  --shadow-card: 0 10px 30px -10px rgba(79, 70, 229, 0.14);
+}
+
+html.dark {
+  --bg-base: #060919;
+  --bg-elevated: rgba(12, 18, 42, 0.84);
+  --bg-card: rgba(16, 23, 52, 0.88);
+  --bg-subtle: rgba(30, 41, 82, 0.52);
+  --bg-canvas: #070b1e;
+  --border-primary: rgba(99, 102, 241, 0.26);
+  --border-strong: rgba(139, 92, 246, 0.55);
+  --text-primary: #f1f5ff;
+  --text-secondary: #b4c2e4;
+  --text-muted: #6e7fa8;
+  --accent-cyan: #22d3ee;
+  --accent-blue: #6366f1;
+  --accent-violet: #a855f7;
+  --glow-cyan: rgba(34, 211, 238, 0.32);
+  --glow-violet: rgba(168, 85, 247, 0.34);
+  --shadow-card: 0 14px 36px -10px rgba(4, 7, 22, 0.65);
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--bg-base);
+  color: var(--text-primary);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
+  transition: background-color 0.25s ease, color 0.25s ease;
+  background-image:
+    radial-gradient(circle at 15% 15%, var(--glow-cyan) 0%, transparent 42%),
+    radial-gradient(circle at 85% 20%, var(--glow-violet) 0%, transparent 45%),
+    radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.16) 0%, transparent 50%);
+  background-attachment: fixed;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.sci-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(12px);
+}
+
+.sci-panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-primary);
+  backdrop-filter: blur(14px);
+}
+
+.sci-subtle {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-primary);
+}
+
+.sci-gradient-text {
+  background: linear-gradient(135deg, #06b6d4 0%, #6366f1 50%, #a855f7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+html.dark .sci-gradient-text {
+  background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sci-btn-primary {
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 55%, #8b5cf6 100%);
+  color: #ffffff;
+  box-shadow: 0 6px 20px -4px rgba(99, 102, 241, 0.55);
+  transition: transform 0.14s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.sci-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: 0 8px 26px -3px rgba(139, 92, 246, 0.68);
+  transform: translateY(-1px);
+}
+
+.sci-btn-primary:active:not(:disabled) {
+  transform: translateY(1px) scale(0.985);
+}
+
+.sci-btn-primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.6);
+}
+
+@keyframes shakeScreen {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+
+.animate-shake {
+  animation: shakeScreen 0.32s ease-in-out;
+}
