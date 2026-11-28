@@ -99,12 +99,12 @@ export const RngView: React.FC<RngViewProps> = ({
 
     soundEngine.unlockAudio();
 
-    // Roll winner (2 rolls keep best if multi-roll unlocked)
+    // Roll winner (supports 1x, 2x, or 3x multi-roll keeping best rarity!)
     let winner = rollWeightedAura(curDerived.rngLuck);
-    if ((curState.prestigeTree['p_multi_roll'] ?? 0) >= 1) {
-      const second = rollWeightedAura(curDerived.rngLuck);
-      if (second.rarity > winner.rarity) {
-        winner = second;
+    for (let r = 1; r < curDerived.rngRollsPerSpin; r++) {
+      const candidate = rollWeightedAura(curDerived.rngLuck);
+      if (candidate.rarity > winner.rarity) {
+        winner = candidate;
       }
     }
 
@@ -234,9 +234,9 @@ export const RngView: React.FC<RngViewProps> = ({
               </span>
             </div>
 
-            {multiRollUnlocked && (
+            {derived.rngRollsPerSpin > 1 && (
               <div className="px-3 py-2 rounded-xl bg-violet-500/15 border border-violet-400/35 text-xs font-bold text-violet-600 dark:text-violet-300">
-                2× Бросок активен
+                {derived.rngRollsPerSpin}× Бросок активен
               </div>
             )}
 

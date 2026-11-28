@@ -16,6 +16,8 @@ const STANDARD_SUFFIXES = [
   'UDc',
   'DDc',
   'TDc',
+  'QaDc',
+  'QiDc',
 ];
 
 export function formatNumber(
@@ -50,7 +52,7 @@ export function formatNumber(
   }
 
   const scaled = abs / Math.pow(1000, tier);
-  const precision = scaled >= 100 ? 1 : scaled >= 10 ? 2 : 2;
+  const precision = scaled >= 100 ? 1 : 2;
   return `${sign}${scaled.toFixed(precision)}${STANDARD_SUFFIXES[tier]}`;
 }
 
@@ -81,6 +83,7 @@ export interface CurrencyMeta {
   badgeBgClass: string;
   hex: string;
   description: string;
+  unlockHint: string;
 }
 
 export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
@@ -89,20 +92,26 @@ export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
     name: 'Поинты',
     shortName: 'PT',
     symbol: '◈',
-    colorClass: 'text-cyan-500 dark:text-cyan-300',
-    badgeBgClass: 'bg-cyan-500/15 border-cyan-400/35 text-cyan-600 dark:text-cyan-300',
+    colorClass: 'text-cyan-600 dark:text-cyan-300',
+    badgeBgClass:
+      'bg-cyan-500/15 border-cyan-400/40 text-cyan-700 dark:text-cyan-200',
     hex: '#22d3ee',
-    description: 'Основная валюта Ядра Setiss. Добывается кликами и автоматическими генераторами.',
+    description:
+      'Основная валюта Ядра Setiss. Добывается кликами, дронами и орбитальными станциями.',
+    unlockHint: 'Доступно с самого старта',
   },
   coreEnergy: {
     id: 'coreEnergy',
     name: 'Энергия Ядра',
     shortName: 'CE',
     symbol: '⚡',
-    colorClass: 'text-sky-500 dark:text-sky-300',
-    badgeBgClass: 'bg-sky-500/15 border-sky-400/35 text-sky-600 dark:text-sky-300',
+    colorClass: 'text-sky-600 dark:text-sky-300',
+    badgeBgClass:
+      'bg-sky-500/15 border-sky-400/40 text-sky-700 dark:text-sky-200',
     hex: '#38bdf8',
-    description: 'Вырабатывается при Перегрузке Ядра и плазменными инжекторами. Питает модули реактора.',
+    description:
+      'Вырабатывается при 100% Перегрузке Ядра и плазменными инжекторами. Питает реактор и гибридные узлы.',
+    unlockHint: 'Узел «Реактор Перегрузки» (2 500 PT) в основном древе',
   },
   prestigeShards: {
     id: 'prestigeShards',
@@ -110,9 +119,12 @@ export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
     shortName: 'PS',
     symbol: '✦',
     colorClass: 'text-violet-600 dark:text-violet-300',
-    badgeBgClass: 'bg-violet-500/15 border-violet-400/35 text-violet-700 dark:text-violet-300',
+    badgeBgClass:
+      'bg-violet-500/15 border-violet-400/45 text-violet-700 dark:text-violet-200',
     hex: '#a855f7',
-    description: 'Концентрированная мощь сброшенных циклов. Открывает Древо Престижа и систему RNG.',
+    description:
+      'Концентрированная мощь сброшенных циклов. Открывает Древо Престижа, RNG и гибридные технологии.',
+    unlockHint: 'Узел «Врата Престижа» (50 000 PT + 120 CE)',
   },
   aetherCrystals: {
     id: 'aetherCrystals',
@@ -120,9 +132,12 @@ export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
     shortName: 'AC',
     symbol: '❖',
     colorClass: 'text-indigo-600 dark:text-indigo-300',
-    badgeBgClass: 'bg-indigo-500/15 border-indigo-400/35 text-indigo-700 dark:text-indigo-300',
+    badgeBgClass:
+      'bg-indigo-500/15 border-indigo-400/45 text-indigo-700 dark:text-indigo-200',
     hex: '#818cf8',
-    description: 'Редкие эфирные аномалии вокруг Ядра. Усиливают кристаллическую лабораторию и зелья Удачи.',
+    description:
+      'Редкие аномалии вокруг Ядра. Нужны для Кристальной Лаборатории, зелий Удачи и Звёздной Кузницы.',
+    unlockHint: 'Узел «Эфирный Сканер» (Престижей ≥ 2, 500K PT + 300 CE)',
   },
   auraEssence: {
     id: 'auraEssence',
@@ -130,8 +145,50 @@ export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
     shortName: 'AE',
     symbol: '✧',
     colorClass: 'text-fuchsia-600 dark:text-fuchsia-300',
-    badgeBgClass: 'bg-fuchsia-500/15 border-fuchsia-400/35 text-fuchsia-700 dark:text-fuchsia-300',
+    badgeBgClass:
+      'bg-fuchsia-500/15 border-fuchsia-400/45 text-fuchsia-700 dark:text-fuchsia-200',
     hex: '#e879f9',
-    description: 'Квинтэссенция аур, получаемая при прокрутках и скипах в рулетке RNG. Тратится в Алтаре Аур.',
+    description:
+      'Квинтэссенция скипнутых в рулетке Аур. Усиливает Алтарь Аур и высшие ветки Престижа.',
+    unlockHint: 'Узел «Экстрактор Эссенции» в Древе Престижа (Престижей ≥ 3)',
+  },
+  quantumPlasma: {
+    id: 'quantumPlasma',
+    name: 'Квантовая Плазма',
+    shortName: 'QP',
+    symbol: '⌬',
+    colorClass: 'text-teal-600 dark:text-teal-300',
+    badgeBgClass:
+      'bg-teal-500/15 border-teal-400/45 text-teal-700 dark:text-teal-200',
+    hex: '#2dd4bf',
+    description:
+      'Сверхплотная плазма квантового коллайдера. Синтезируется при Перегрузках и в коллайдерах мидгейма.',
+    unlockHint: 'Узел «Квантовый Коллайдер» (Престижей ≥ 5)',
+  },
+  starlightIngots: {
+    id: 'starlightIngots',
+    name: 'Звёздные Слитки',
+    shortName: 'SI',
+    symbol: '❂',
+    colorClass: 'text-blue-600 dark:text-blue-200',
+    badgeBgClass:
+      'bg-blue-500/15 border-blue-400/45 text-blue-700 dark:text-blue-200',
+    hex: '#60a5fa',
+    description:
+      'Благородный сплав Поинтов, Энергии и Кристаллов Эфира из Звёздной Кузницы.',
+    unlockHint: 'Узел «Звёздная Кузница» в Древе Престижа (Престижей ≥ 8)',
+  },
+  voidCores: {
+    id: 'voidCores',
+    name: 'Ядра Пустоты',
+    shortName: 'VC',
+    symbol: '♛',
+    colorClass: 'text-purple-700 dark:text-purple-200',
+    badgeBgClass:
+      'bg-purple-500/20 border-purple-400/55 text-purple-800 dark:text-purple-200',
+    hex: '#c084fc',
+    description:
+      'Высшая реликтовая валюта эндгейма. Создаётся слиянием Осколков Престижа, Плазмы и Слитков.',
+    unlockHint: 'Узел «Разлом Пустоты» (Престижей ≥ 12)',
   },
 };

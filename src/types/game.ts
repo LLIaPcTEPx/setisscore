@@ -3,11 +3,15 @@ export type CurrencyId =
   | 'coreEnergy'
   | 'prestigeShards'
   | 'aetherCrystals'
-  | 'auraEssence';
+  | 'auraEssence'
+  | 'quantumPlasma'
+  | 'starlightIngots'
+  | 'voidCores';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type NumberFormatMode = 'standard' | 'scientific';
+export type BuyAmountMode = 1 | 5 | 'max';
 
 export type TabId =
   | 'core'
@@ -25,7 +29,30 @@ export type TreeBranch =
   | 'energy'
   | 'prestige'
   | 'rng'
-  | 'economy';
+  | 'economy'
+  | 'quantum'
+  | 'cosmic';
+
+export interface CostItem {
+  currency: CurrencyId;
+  baseCost: number;
+  costScale: number;
+}
+
+export type RequirementType =
+  | 'prestiges'
+  | 'overcharges'
+  | 'rolls'
+  | 'discoveredAuras'
+  | 'bestAuraRarity'
+  | 'crystalsClicked'
+  | 'totalClicks';
+
+export interface NodeRequirement {
+  type: RequirementType;
+  target: number;
+  label: string;
+}
 
 export interface TreeNodeDef {
   id: string;
@@ -38,9 +65,9 @@ export interface TreeNodeDef {
   y: number;
   parents: string[];
   maxLevel: number;
-  currency: CurrencyId;
-  baseCost: number;
-  costScale: number;
+  costs: CostItem[];
+  requirements?: NodeRequirement[];
+  keepOnPrestige?: boolean;
   milestone?: boolean;
   badgeText?: string;
   effectLabel: (level: number) => string;
@@ -84,6 +111,8 @@ export interface AuraBonuses {
   prestigeMult?: number;
   crystalMult?: number;
   essenceMult?: number;
+  plasmaMult?: number;
+  ingotMult?: number;
   luckAddPct?: number;
   rollSpeedPct?: number;
   everyNthClick?: {
@@ -136,15 +165,25 @@ export interface GameSettings {
 
 export interface ModuleUpgradeDef {
   id: string;
-  category: 'reactor' | 'crystal' | 'altar';
+  category: 'reactor' | 'crystal' | 'altar' | 'quantum';
   name: string;
   description: string;
   icon: string;
-  currency: CurrencyId;
-  baseCost: number;
-  costScale: number;
+  costs: CostItem[];
+  requirements?: NodeRequirement[];
   maxLevel: number;
   effectLabel: (level: number) => string;
+}
+
+export interface ForgeRecipeDef {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  outputCurrency: CurrencyId;
+  baseOutput: number;
+  inputs: { currency: CurrencyId; amount: number }[];
+  requiredPrestiges?: number;
 }
 
 export interface AchievementDef {
@@ -174,6 +213,8 @@ export interface GameStats {
   totalCrystalsClicked: number;
   totalRolls: number;
   bestAuraRarity: number;
+  totalIngotsForged: number;
+  totalVoidCoresForged: number;
   playTimeSec: number;
 }
 
@@ -183,10 +224,13 @@ export interface GameState {
   unlocked: {
     upgrades: boolean;
     coreEnergy: boolean;
-    aetherCrystals: boolean;
     prestige: boolean;
+    aetherCrystals: boolean;
     rng: boolean;
     auraEssence: boolean;
+    quantumPlasma: boolean;
+    starlightIngots: boolean;
+    voidCores: boolean;
     modules: boolean;
   };
   coreTree: Record<string, number>;
@@ -194,11 +238,12 @@ export interface GameState {
   moduleUpgrades: Record<string, number>;
   overchargeProgress: number; // 0..100
   overchargeBuffRemaining: number; // seconds
-  luckPotionRemaining: number; // seconds of 2x luck elixir
-  coreSurgeRemaining: number; // seconds of crystal surge
+  luckPotionRemaining: number; // seconds
+  coreSurgeRemaining: number; // seconds
+  quantumStormRemaining: number; // seconds
   equippedAuraId: string | null;
   pendingAuraId: string | null;
-  discoveredAuras: Record<string, number>; // auraId -> times rolled
+  discoveredAuras: Record<string, number>;
   rollHistory: RollLogEntry[];
   autoRollActive: boolean;
   autoBuyCoreUpgrades: boolean;

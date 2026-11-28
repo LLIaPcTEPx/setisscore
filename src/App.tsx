@@ -26,18 +26,21 @@ import { ACHIEVEMENTS } from './data/achievements';
 import { AURA_MAP } from './data/auras';
 import { PRESTIGE_TREE_MAP, PRESTIGE_TREE_NODES } from './data/prestigeUpgrades';
 import { CORE_TREE_MAP, CORE_TREE_NODES } from './data/upgrades';
-import { MODULE_UPGRADES } from './data/workshopUpgrades';
+import { FORGE_RECIPES, MODULE_UPGRADES } from './data/workshopUpgrades';
 import {
+  areRequirementsMet,
+  calculateBulkPurchase,
+  canAffordCosts,
   computeDerivedStats,
   createDefaultSettings,
   createInitialGameState,
   getAuraEssenceYield,
-  getModuleCost,
-  getTreeNodeCost,
+  getComputedCosts,
   isTreeNodeUnlocked,
 } from './engine/calculations';
 import {
   AuraDef,
+  BuyAmountMode,
   CurrencyId,
   GameSettings,
   GameState,
@@ -48,7 +51,11 @@ import { CURRENCY_META, formatDuration, formatNumber, formatRarity } from './uti
 
 const SAVE_STORAGE_KEY = 'setiss_core_incremental_save_v1';
 
-function loadSavedState(): { state: GameState; offlineEarnedPoints: number; offlineSec: number } {
+function loadSavedState(): {
+  state: GameState;
+  offlineEarnedPoints: number;
+  offlineSec: number;
+} {
   const fallback = createInitialGameState();
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
@@ -59,6 +66,7 @@ function loadSavedState(): { state: GameState; offlineEarnedPoints: number; offl
     const merged: GameState = {
       ...fallback,
       ...parsed,
+      version: 2,
       currencies: { ...fallback.currencies, ...(parsed.currencies ?? {}) },
       unlocked: { ...fallback.unlocked, ...(parsed.unlocked ?? {}) },
       coreTree: { ...(parsed.coreTree ?? {}) },
@@ -82,7 +90,6 @@ function loadSavedState(): { state: GameState; offlineEarnedPoints: number; offl
       },
     };
 
-    // Offline progress calculation
     let offlineEarnedPoints = 0;
     let offlineSec = 0;
     if (merged.settings.offlineProgress && merged.lastSavedAt > 0) {
@@ -93,7 +100,8 @@ function loadSavedState(): { state: GameState; offlineEarnedPoints: number; offl
       if (elapsedSec >= 15) {
         const derived = computeDerivedStats(merged, 0);
         const passiveRate =
-          derived.pointsPerSec + derived.autoClicksPerSec * derived.pointsPerClick * 0.5;
+          derived.pointsPerSec +
+          derived.autoClicksPerSec * derived.pointsPerClick * 0.5;
         if (passiveRate > 0) {
           offlineSec = Math.floor(elapsedSec);
           offlineEarnedPoints = passiveRate * elapsedSec * 0.75;
@@ -131,7 +139,6 @@ export const App: React.FC = () => {
   const [toasts, setToasts] = useState<ToastBanner[]>([]);
   const [screenShaking, setScreenShaking] = useState(false);
 
-  // Combo state
   const [comboCount, setComboCount] = useState(0);
   const lastClickTimeRef = useRef<number>(0);
   const clickCounterRef = useRef<number>(0);
@@ -149,12 +156,13 @@ export const App: React.FC = () => {
     }, 4200);
   }, []);
 
-  // Show offline welcome toast if applicable
   useEffect(() => {
     if (initialBundle.offlineEarnedPoints >= 1) {
       pushToast(
         'Оффлайн-прогресс получен!',
-        `За ${formatDuration(initialBundle.offlineSec)} отсутствия добыто +${formatNumber(
+        `За ${formatDuration(
+          initialBundle.offlineSec
+        )} отсутствия добыто +${formatNumber(
           initialBundle.offlineEarnedPoints,
           initialBundle.state.settings.numberFormat
         )} Поинтов`
@@ -180,7 +188,8 @@ export const App: React.FC = () => {
     const applyTheme = () => {
       const mode = state.settings.theme;
       const isDark =
-        mode === 'dark' || (mode === 'system' && (media ? media.matches : true));
+        mode === 'dark' ||
+        (mode === 'system' && (media ? media.matches : true));
       if (isDark) {
         root.classList.add('dark');
       } else {
@@ -196,7 +205,7 @@ export const App: React.FC = () => {
     return undefined;
   }, [state.settings.theme]);
 
-  // Sync Audio Engine settings
+  // Sync Audio Engine
   useEffect(() => {
     soundEngine.updateSettings({
       masterVolume: state.settings.masterVolume,
@@ -303,6 +312,7 @@ export const App: React.FC = () => {
 
         const nextPoints = prev.currencies.points + gain;
         let nextCE = prev.currencies.coreEnergy;
+        let nextQP = prev.currencies.quantumPlasma;
         let nextOvercharge = prev.overchargeProgress;
         let nextOverchargeBuff = prev.overchargeBuffRemaining;
         let nextTotalOvercharges = prev.stats.totalCoreOvercharges;
@@ -315,6 +325,9 @@ export const App: React.FC = () => {
             nextOvercharge -= 100;
             nextOverchargeBuff = d.overchargeDurationSec;
             nextCE += d.overchargeEnergyBurst;
+            if (prev.unlocked.quantumPlasma) {
+              nextQP += Math.max(1, d.quantumPlasmaPerSec * 4);
+            }
             nextTotalOvercharges += 1;
             if (!isSimulatedAuto) {
               soundEngine.playOvercharge();
@@ -340,6 +353,7 @@ export const App: React.FC = () => {
             ...prev.currencies,
             points: nextPoints,
             coreEnergy: nextCE,
+            quantumPlasma: nextQP,
           },
           unlocked: {
             ...prev.unlocked,
@@ -377,8 +391,8 @@ export const App: React.FC = () => {
           Math.round(d.crystalBaseBonus * d.crystalGainMult)
         );
         const bonusPoints = Math.max(
-          25,
-          d.pointsPerClick * 12 + d.pointsPerSec * 8
+          100,
+          d.pointsPerClick * 14 + d.pointsPerSec * 10
         );
 
         spawnFloatingPopup(
@@ -427,7 +441,7 @@ export const App: React.FC = () => {
   const handleCollectAnomalyRef = useRef(handleCollectAnomaly);
   handleCollectAnomalyRef.current = handleCollectAnomaly;
 
-  // Main 20Hz Game Loop (stable single interval)
+  // Main 20Hz Game Loop
   useEffect(() => {
     let lastTick = performance.now();
 
@@ -436,7 +450,6 @@ export const App: React.FC = () => {
       const dt = Math.min(1, Math.max(0.01, (now - lastTick) / 1000));
       lastTick = now;
 
-      // Decay click combo if idle > 1.6s
       if (now - lastClickTimeRef.current > 1600) {
         setComboCount((c) => (c > 0 ? Math.max(0, c - 1) : 0));
       }
@@ -445,12 +458,16 @@ export const App: React.FC = () => {
         const d = computeDerivedStats(prev, 0);
         const ptGain = d.pointsPerSec * dt;
         const ceGain = d.coreEnergyPerSec * dt;
+        const qpGain = d.quantumPlasmaPerSec * dt;
+        const siGain = d.starlightIngotsPerSec * dt;
 
-        const nextPoints = prev.currencies.points + ptGain;
+        let finalPoints = prev.currencies.points + ptGain;
         const nextCE = prev.currencies.coreEnergy + ceGain;
+        const nextQP = prev.currencies.quantumPlasma + qpGain;
+        const nextSI = prev.currencies.starlightIngots + siGain;
 
         const newlyUnlockedUpgrades =
-          !prev.unlocked.upgrades && nextPoints >= 10;
+          !prev.unlocked.upgrades && finalPoints >= 10;
         if (newlyUnlockedUpgrades) {
           soundEngine.playUpgrade(true);
           setTimeout(() => {
@@ -475,19 +492,23 @@ export const App: React.FC = () => {
           }
         }
 
-        // Optional Auto-Buyer for Core Tree (if unlocked & toggled)
+        // Auto-Buyer for single-currency Points nodes in Core Tree
         let nextCoreTree = prev.coreTree;
-        let finalPoints = nextPoints;
         if (
           prev.autoBuyCoreUpgrades &&
           (prev.prestigeTree['p_autobuy_core'] ?? 0) >= 1
         ) {
           for (const node of CORE_TREE_NODES) {
-            if (node.currency !== 'points') continue;
+            if (
+              node.costs.length !== 1 ||
+              node.costs[0].currency !== 'points'
+            ) {
+              continue;
+            }
             const lvl = nextCoreTree[node.id] ?? 0;
             if (lvl >= node.maxLevel) continue;
-            if (!isTreeNodeUnlocked(node, nextCoreTree)) continue;
-            const cost = getTreeNodeCost(node, lvl);
+            if (!isTreeNodeUnlocked(node, nextCoreTree, prev)) continue;
+            const cost = getComputedCosts(node.costs, lvl)[0].amount;
             if (finalPoints * 0.25 >= cost) {
               if (nextCoreTree === prev.coreTree) {
                 nextCoreTree = { ...prev.coreTree };
@@ -505,8 +526,7 @@ export const App: React.FC = () => {
           keepReactor;
         const crystalsUnlocked =
           prev.unlocked.aetherCrystals ||
-          (nextCoreTree['c_unlock_crystals'] ?? 0) >= 1 ||
-          keepReactor;
+          (nextCoreTree['c_unlock_crystals'] ?? 0) >= 1;
         const prestigeUnlocked =
           prev.unlocked.prestige ||
           (nextCoreTree['c_unlock_prestige'] ?? 0) >= 1;
@@ -515,6 +535,15 @@ export const App: React.FC = () => {
         const essenceUnlocked =
           prev.unlocked.auraEssence ||
           (prev.prestigeTree['p_essence_extractor'] ?? 0) >= 1;
+        const plasmaUnlocked =
+          prev.unlocked.quantumPlasma ||
+          (nextCoreTree['c_unlock_plasma'] ?? 0) >= 1;
+        const ingotsUnlocked =
+          prev.unlocked.starlightIngots ||
+          (prev.prestigeTree['p_unlock_forge'] ?? 0) >= 1;
+        const voidUnlocked =
+          prev.unlocked.voidCores ||
+          (prev.prestigeTree['p_unlock_void'] ?? 0) >= 1;
 
         return {
           ...prev,
@@ -523,19 +552,26 @@ export const App: React.FC = () => {
             ...prev.currencies,
             points: finalPoints,
             coreEnergy: nextCE,
+            quantumPlasma: nextQP,
+            starlightIngots: nextSI,
           },
           unlocked: {
             upgrades: prev.unlocked.upgrades || finalPoints >= 10,
             coreEnergy: coreEnergyUnlocked,
-            aetherCrystals: crystalsUnlocked,
             prestige: prestigeUnlocked,
+            aetherCrystals: crystalsUnlocked,
             rng: rngUnlocked,
             auraEssence: essenceUnlocked,
+            quantumPlasma: plasmaUnlocked,
+            starlightIngots: ingotsUnlocked,
+            voidCores: voidUnlocked,
             modules:
               prev.unlocked.modules ||
               coreEnergyUnlocked ||
               crystalsUnlocked ||
-              essenceUnlocked,
+              essenceUnlocked ||
+              plasmaUnlocked ||
+              ingotsUnlocked,
           },
           overchargeBuffRemaining: Math.max(
             0,
@@ -543,6 +579,7 @@ export const App: React.FC = () => {
           ),
           luckPotionRemaining: Math.max(0, prev.luckPotionRemaining - dt),
           coreSurgeRemaining: Math.max(0, prev.coreSurgeRemaining - dt),
+          quantumStormRemaining: Math.max(0, prev.quantumStormRemaining - dt),
           achievements: nextAchievements,
           stats: {
             ...prev.stats,
@@ -554,9 +591,9 @@ export const App: React.FC = () => {
         };
       });
 
-      // Handle Phantom Auto-Clicks & Crystal Anomaly Spawning
       const curState = latestStateRef.current;
       const curDerived = latestDerivedRef.current;
+
       if (curDerived.autoClicksPerSec > 0) {
         autoClickAccumulatorRef.current += curDerived.autoClicksPerSec * dt;
         while (autoClickAccumulatorRef.current >= 1) {
@@ -589,7 +626,6 @@ export const App: React.FC = () => {
           });
         }
 
-        // Auto-collect anomalies if Crystal Magnet unlocked
         const curAnomalies = anomaliesRef.current;
         if (magnetLvl > 0 && curAnomalies.length > 0) {
           const nowMs = Date.now();
@@ -606,13 +642,13 @@ export const App: React.FC = () => {
     return () => clearInterval(interval);
   }, [pushToast]);
 
-  // Auto-save interval + save on unload
+  // Auto-save
   const saveGameToStorage = useCallback((snapshot: GameState) => {
     try {
       const toSave: GameState = { ...snapshot, lastSavedAt: Date.now() };
       localStorage.setItem(SAVE_STORAGE_KEY, JSON.stringify(toSave));
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }, []);
 
@@ -630,9 +666,9 @@ export const App: React.FC = () => {
     };
   }, [saveGameToStorage, state.settings.autoSaveIntervalSec]);
 
-  // Purchase Core or Prestige Tree Node
+  // Multi-Currency & Gate-Aware Tree Purchase
   const handleBuyTreeNode = useCallback(
-    (tree: 'core' | 'prestige', nodeId: string, buyMax = false) => {
+    (tree: 'core' | 'prestige', nodeId: string, mode: BuyAmountMode = 1) => {
       soundEngine.unlockAudio();
       const map = tree === 'core' ? CORE_TREE_MAP : PRESTIGE_TREE_MAP;
       const node = map[nodeId];
@@ -641,25 +677,21 @@ export const App: React.FC = () => {
       setState((prev) => {
         const treeState =
           tree === 'core' ? { ...prev.coreTree } : { ...prev.prestigeTree };
-        if (!isTreeNodeUnlocked(node, treeState)) return prev;
+        if (!isTreeNodeUnlocked(node, treeState, prev)) return prev;
 
-        let lvl = treeState[nodeId] ?? 0;
+        const lvl = treeState[nodeId] ?? 0;
         if (lvl >= node.maxLevel) return prev;
 
-        let curBalance = prev.currencies[node.currency] ?? 0;
-        let bought = 0;
+        const bulk = calculateBulkPurchase(
+          node.costs,
+          lvl,
+          node.maxLevel,
+          mode,
+          prev.currencies
+        );
+        if (bulk.count <= 0) return prev;
 
-        while (lvl < node.maxLevel) {
-          const cost = getTreeNodeCost(node, lvl);
-          if (curBalance < cost) break;
-          curBalance -= cost;
-          lvl += 1;
-          bought += 1;
-          if (!buyMax) break;
-        }
-
-        if (bought === 0) return prev;
-        treeState[nodeId] = lvl;
+        treeState[nodeId] = lvl + bulk.count;
         soundEngine.playUpgrade(Boolean(node.milestone));
 
         const nextUnlocked = { ...prev.unlocked };
@@ -667,39 +699,61 @@ export const App: React.FC = () => {
           nextUnlocked.coreEnergy = true;
           nextUnlocked.modules = true;
           pushToast(
-            'Энергия Ядра разблокирована!',
-            'Шкала Перегрузки на Ядре и вкладка «Модули» теперь открыты!'
+            '⚡ Энергия Ядра разблокирована!',
+            'Шкала Перегрузки на Ядре и вкладка «Модули и Кузница» теперь открыты!'
+          );
+        } else if (nodeId === 'c_unlock_prestige') {
+          nextUnlocked.prestige = true;
+          pushToast(
+            '✦ Система ПРЕСТИЖА открыта!',
+            'Вкладка «Престиж» теперь доступна навсегда!'
           );
         } else if (nodeId === 'c_unlock_crystals') {
           nextUnlocked.aetherCrystals = true;
           nextUnlocked.modules = true;
           pushToast(
-            'Кристаллы Эфира разблокированы!',
+            '❖ Кристаллы Эфира разблокированы!',
             'Лови эфирные кристаллы-аномалии вокруг Ядра Setiss!'
           );
-        } else if (nodeId === 'c_unlock_prestige') {
-          nextUnlocked.prestige = true;
+        } else if (nodeId === 'c_unlock_plasma') {
+          nextUnlocked.quantumPlasma = true;
+          nextUnlocked.modules = true;
           pushToast(
-            'Система ПРЕСТИЖА открыта!',
-            'Вкладка «Престиж» теперь доступна навсегда!'
+            '⌬ Квантовая Плазма разблокирована!',
+            'Коллайдер синтезирует Квантовую Плазму для высших гибридных веток!'
           );
         } else if (nodeId === 'p_unlock_rng') {
           nextUnlocked.rng = true;
           pushToast(
-            'Рулетка Аур (RNG) разблокирована!',
-            'Перейди во вкладку «RNG Аур» и выбей свою первую Ауру!'
+            '🎲 Рулетка Аур (RNG) разблокирована!',
+            'Перейди во вкладку «RNG Аур» и испытывай удачу!'
           );
-        } else if (nodeId === 'p_essence_extractor') {
+        } else if (nodeId === 'p_essence_extractor' && lvl === 0) {
           nextUnlocked.auraEssence = true;
           nextUnlocked.modules = true;
+          pushToast(
+            '✧ Эссенция Аур разблокирована!',
+            'Скипы аур теперь приносят Эссенцию для Алтаря Аур и Древа Престижа!'
+          );
+        } else if (nodeId === 'p_unlock_forge') {
+          nextUnlocked.starlightIngots = true;
+          nextUnlocked.modules = true;
+          pushToast(
+            '❂ Звёздная Кузница разблокирована!',
+            'Выплавляй Звёздные Слитки из 3 валют во вкладке «Модули и Кузница»!'
+          );
+        } else if (nodeId === 'p_unlock_void') {
+          nextUnlocked.voidCores = true;
+          nextUnlocked.modules = true;
+          pushToast(
+            '♛ Ядра Пустоты разблокированы!',
+            'Финальная 8-я валюта теперь доступна для синтеза в Кузнице!'
+          );
         }
 
         return {
           ...prev,
-          currencies: {
-            ...prev.currencies,
-            [node.currency]: curBalance,
-          },
+          currencies: bulk.nextBalance,
           coreTree: tree === 'core' ? treeState : prev.coreTree,
           prestigeTree: tree === 'prestige' ? treeState : prev.prestigeTree,
           unlocked: nextUnlocked,
@@ -709,7 +763,7 @@ export const App: React.FC = () => {
     [pushToast]
   );
 
-  // Perform Prestige Reset
+  // Prestige Reset (preserves `keepOnPrestige` hybrid nodes!)
   const handlePerformPrestige = useCallback(() => {
     soundEngine.unlockAudio();
     setState((prev) => {
@@ -720,21 +774,28 @@ export const App: React.FC = () => {
       triggerShake();
 
       const keepReactor = (prev.prestigeTree['p_keep_reactor'] ?? 0) >= 1;
-      const startPoints = (prev.prestigeTree['p_root'] ?? 0) * 50;
-      const keptCE = keepReactor ? Math.floor(prev.currencies.coreEnergy * 0.5) : 0;
+      const startPoints = (prev.prestigeTree['p_root'] ?? 0) * 250;
+      const keptCE = keepReactor
+        ? Math.floor(prev.currencies.coreEnergy * 0.5)
+        : 0;
 
+      // Keep all nodes marked keepOnPrestige
       const nextCoreTree: Record<string, number> = {};
+      for (const node of CORE_TREE_NODES) {
+        if (node.keepOnPrestige && (prev.coreTree[node.id] ?? 0) > 0) {
+          nextCoreTree[node.id] = prev.coreTree[node.id];
+        }
+      }
       if (keepReactor) {
         nextCoreTree['c_unlock_energy'] = 1;
-        nextCoreTree['c_unlock_crystals'] = 1;
       }
 
       pushToast(
-        `Престиж совершён! +${formatNumber(
+        `Престиж #${prev.stats.totalPrestiges + 1}! +${formatNumber(
           d.pendingPrestigeShards,
           prev.settings.numberFormat
         )} PS`,
-        'Твои Поинты конвертированы в Осколки Престижа. Прокачай Древо Престижа!'
+        'Поинты конвертированы в Осколки Престижа. Проверь новые открывшиеся условия прокачек!'
       );
 
       return {
@@ -749,9 +810,8 @@ export const App: React.FC = () => {
         unlocked: {
           ...prev.unlocked,
           upgrades: true,
-          prestige: true, // Prestige remains permanently available!
+          prestige: true,
           coreEnergy: keepReactor,
-          aetherCrystals: prev.unlocked.aetherCrystals || keepReactor,
         },
         coreTree: nextCoreTree,
         overchargeProgress: 0,
@@ -767,13 +827,13 @@ export const App: React.FC = () => {
     });
   }, [pushToast, triggerShake]);
 
-  // RNG Roll Landed Handler
+  // RNG Handlers
   const handleRollLanded = useCallback(
     (aura: AuraDef, autoSkipped: boolean) => {
-      if (aura.rarity >= 500 && !autoSkipped) {
+      if (aura.rarity >= 1000 && !autoSkipped) {
         triggerShake();
         pushToast(
-          `РЕДКАЯ АУРА: ${aura.name}!`,
+          `МИФИЧЕСКАЯ АУРА: ${aura.name}!`,
           `Шанс ${formatRarity(aura.rarity)} — выбери: экипировать или скипнуть!`
         );
       }
@@ -792,7 +852,9 @@ export const App: React.FC = () => {
           id: `${Date.now()}-${Math.random()}`,
           auraId: aura.id,
           timestamp: Date.now(),
-          outcome: autoSkipped ? ('auto-skipped' as const) : ('pending' as const),
+          outcome: autoSkipped
+            ? ('auto-skipped' as const)
+            : ('pending' as const),
         };
 
         return {
@@ -822,7 +884,6 @@ export const App: React.FC = () => {
     [pushToast, triggerShake]
   );
 
-  // RNG Decision: Keep & Equip
   const handleDecisionEquip = useCallback(() => {
     soundEngine.playUpgrade(true);
     setState((prev) => {
@@ -840,7 +901,6 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // RNG Decision: Skip
   const handleDecisionSkip = useCallback(() => {
     soundEngine.playClick(false, false);
     setState((prev) => {
@@ -851,7 +911,9 @@ export const App: React.FC = () => {
         prev.unlocked.auraEssence ||
         (prev.prestigeTree['p_essence_extractor'] ?? 0) >= 1;
       const essenceGain =
-        aura && essenceActive ? getAuraEssenceYield(aura, d.essenceGainMult) : 0;
+        aura && essenceActive
+          ? getAuraEssenceYield(aura, d.essenceGainMult)
+          : 0;
 
       const updatedHistory = [...prev.rollHistory];
       if (updatedHistory[0]?.outcome === 'pending') {
@@ -870,7 +932,7 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  // Buy Module Upgrade
+  // Multi-Currency Module Upgrade
   const handleBuyModule = useCallback((moduleId: string) => {
     const mod = MODULE_UPGRADES.find((m) => m.id === moduleId);
     if (!mod) return;
@@ -879,17 +941,19 @@ export const App: React.FC = () => {
     setState((prev) => {
       const lvl = prev.moduleUpgrades[moduleId] ?? 0;
       if (lvl >= mod.maxLevel) return prev;
-      const cost = getModuleCost(mod, lvl);
-      const cur = prev.currencies[mod.currency] ?? 0;
-      if (cur < cost) return prev;
+      if (!areRequirementsMet(mod.requirements, prev)) return prev;
+      if (!canAffordCosts(mod.costs, lvl, prev.currencies)) return prev;
+
+      const stepCosts = getComputedCosts(mod.costs, lvl);
+      const nextCur = { ...prev.currencies };
+      for (const sc of stepCosts) {
+        nextCur[sc.currency] -= sc.amount;
+      }
 
       soundEngine.playUpgrade(false);
       return {
         ...prev,
-        currencies: {
-          ...prev.currencies,
-          [mod.currency]: cur - cost,
-        },
+        currencies: nextCur,
         moduleUpgrades: {
           ...prev.moduleUpgrades,
           [moduleId]: lvl + 1,
@@ -898,15 +962,75 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  // Star Forge Smelting
+  const handleForgeRecipe = useCallback(
+    (recipeId: string) => {
+      const rec = FORGE_RECIPES.find((r) => r.id === recipeId);
+      if (!rec) return;
+      soundEngine.unlockAudio();
+
+      setState((prev) => {
+        const canCraft = rec.inputs.every(
+          (inp) => (prev.currencies[inp.currency] ?? 0) >= inp.amount
+        );
+        if (!canCraft) return prev;
+
+        const d = computeDerivedStats(prev, 0);
+        const yieldAmt = Math.max(
+          1,
+          Math.floor(
+            rec.baseOutput *
+              (rec.outputCurrency === 'starlightIngots'
+                ? d.forgeYieldMult
+                : 1 + Math.floor((d.forgeYieldMult - 1) * 0.25))
+          )
+        );
+
+        const nextCur = { ...prev.currencies };
+        for (const inp of rec.inputs) {
+          nextCur[inp.currency] -= inp.amount;
+        }
+        nextCur[rec.outputCurrency] =
+          (nextCur[rec.outputCurrency] ?? 0) + yieldAmt;
+
+        soundEngine.playUpgrade(true);
+        triggerShake();
+
+        const outMeta = CURRENCY_META[rec.outputCurrency];
+        pushToast(
+          `Звёздная Кузница: +${yieldAmt} ${outMeta.symbol} ${outMeta.name}!`,
+          'Сплав успешно завершён!'
+        );
+
+        return {
+          ...prev,
+          currencies: nextCur,
+          stats: {
+            ...prev.stats,
+            totalIngotsForged:
+              rec.outputCurrency === 'starlightIngots'
+                ? prev.stats.totalIngotsForged + yieldAmt
+                : prev.stats.totalIngotsForged,
+            totalVoidCoresForged:
+              rec.outputCurrency === 'voidCores'
+                ? prev.stats.totalVoidCoresForged + yieldAmt
+                : prev.stats.totalVoidCoresForged,
+          },
+        };
+      });
+    },
+    [pushToast, triggerShake]
+  );
+
   const handleBuyLuckPotion = useCallback(() => {
     setState((prev) => {
-      if (prev.currencies.aetherCrystals < 5) return prev;
+      if (prev.currencies.aetherCrystals < 6) return prev;
       soundEngine.playCrystal();
       return {
         ...prev,
         currencies: {
           ...prev.currencies,
-          aetherCrystals: prev.currencies.aetherCrystals - 5,
+          aetherCrystals: prev.currencies.aetherCrystals - 6,
         },
         luckPotionRemaining: prev.luckPotionRemaining + 90,
       };
@@ -915,15 +1039,36 @@ export const App: React.FC = () => {
 
   const handleBuyCoreSurge = useCallback(() => {
     setState((prev) => {
-      if (prev.currencies.coreEnergy < 30) return prev;
+      if (prev.currencies.coreEnergy < 45) return prev;
       soundEngine.playOvercharge();
       return {
         ...prev,
         currencies: {
           ...prev.currencies,
-          coreEnergy: prev.currencies.coreEnergy - 30,
+          coreEnergy: prev.currencies.coreEnergy - 45,
         },
         coreSurgeRemaining: prev.coreSurgeRemaining + 45,
+      };
+    });
+  }, []);
+
+  const handleBuyQuantumStorm = useCallback(() => {
+    setState((prev) => {
+      if (
+        prev.currencies.quantumPlasma < 15 ||
+        prev.currencies.auraEssence < 20
+      ) {
+        return prev;
+      }
+      soundEngine.playOvercharge();
+      return {
+        ...prev,
+        currencies: {
+          ...prev.currencies,
+          quantumPlasma: prev.currencies.quantumPlasma - 15,
+          auraEssence: prev.currencies.auraEssence - 20,
+        },
+        quantumStormRemaining: prev.quantumStormRemaining + 60,
       };
     });
   }, []);
@@ -1037,38 +1182,39 @@ export const App: React.FC = () => {
     try {
       localStorage.removeItem(SAVE_STORAGE_KEY);
     } catch {
-      // ignore storage access errors
+      // ignore
     }
     const fresh = createInitialGameState();
     setState(fresh);
     setActiveTab('core');
     setAnomalies([]);
     setComboCount(0);
-    pushToast('Прогресс сброшен', 'Новая игра Setiss Core Incremental началась!');
+    pushToast(
+      'Прогресс сброшен',
+      'Новая игра Setiss Core Incremental началась!'
+    );
   }, [pushToast]);
 
-  // Count currently affordable upgrades in Core Tree
+  // Affordable Badges
   const affordableCoreCount = useMemo(() => {
     if (!state.unlocked.upgrades) return 0;
     return CORE_TREE_NODES.filter((n) => {
       const lvl = state.coreTree[n.id] ?? 0;
       if (lvl >= n.maxLevel) return false;
-      if (!isTreeNodeUnlocked(n, state.coreTree)) return false;
-      const cost = getTreeNodeCost(n, lvl);
-      return (state.currencies[n.currency] ?? 0) >= cost;
+      if (!isTreeNodeUnlocked(n, state.coreTree, state)) return false;
+      return canAffordCosts(n.costs, lvl, state.currencies);
     }).length;
-  }, [state.coreTree, state.currencies, state.unlocked.upgrades]);
+  }, [state]);
 
   const affordablePrestigeCount = useMemo(() => {
     if (!state.unlocked.prestige) return 0;
     return PRESTIGE_TREE_NODES.filter((n) => {
       const lvl = state.prestigeTree[n.id] ?? 0;
       if (lvl >= n.maxLevel) return false;
-      if (!isTreeNodeUnlocked(n, state.prestigeTree)) return false;
-      const cost = getTreeNodeCost(n, lvl);
-      return (state.currencies[n.currency] ?? 0) >= cost;
+      if (!isTreeNodeUnlocked(n, state.prestigeTree, state)) return false;
+      return canAffordCosts(n.costs, lvl, state.currencies);
     }).length;
-  }, [state.currencies, state.prestigeTree, state.unlocked.prestige]);
+  }, [state]);
 
   // Visible Currencies in Top Bar
   const visibleCurrencies: CurrencyId[] = useMemo(() => {
@@ -1077,8 +1223,19 @@ export const App: React.FC = () => {
     if (state.unlocked.prestige) list.push('prestigeShards');
     if (state.unlocked.aetherCrystals) list.push('aetherCrystals');
     if (state.unlocked.auraEssence) list.push('auraEssence');
+    if (state.unlocked.quantumPlasma) list.push('quantumPlasma');
+    if (state.unlocked.starlightIngots) list.push('starlightIngots');
+    if (state.unlocked.voidCores) list.push('voidCores');
     return list;
   }, [state.unlocked]);
+
+  const getCurrencyPassiveRate = (cid: CurrencyId): number => {
+    if (cid === 'points') return derived.pointsPerSec;
+    if (cid === 'coreEnergy') return derived.coreEnergyPerSec;
+    if (cid === 'quantumPlasma') return derived.quantumPlasmaPerSec;
+    if (cid === 'starlightIngots') return derived.starlightIngotsPerSec;
+    return 0;
+  };
 
   const fmt = state.settings.numberFormat;
 
@@ -1113,7 +1270,7 @@ export const App: React.FC = () => {
         ))}
       </div>
 
-      {/* Top Sticky Header & Currency HUD */}
+      {/* Top Sticky Command Header & Multi-Currency Dock */}
       <header className="sticky top-0 z-40 sci-panel border-b border-[var(--border-primary)]">
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1122,7 +1279,7 @@ export const App: React.FC = () => {
               onClick={() => setActiveTab('core')}
               className="flex items-center gap-3 cursor-pointer group"
             >
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-600 flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.5)] group-hover:scale-105 transition">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-violet-600 flex items-center justify-center shadow-[0_0_22px_rgba(99,102,241,0.55)] group-hover:scale-105 transition">
                 <Zap className="w-5 h-5 text-white" />
               </div>
               <div>
@@ -1131,34 +1288,37 @@ export const App: React.FC = () => {
                     Setiss Core Incremental
                   </h1>
                   <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-400/30">
-                    SCI
+                    SCI v2
                   </span>
                 </div>
                 <p className="text-[11px] text-[var(--text-muted)] hidden sm:block">
-                  Эволюция Ядра • Престиж • Рулетка Аур
+                  8 Валют • Гибридные Древа Прокачек • Престиж • RNG Аур
                 </p>
               </div>
             </div>
 
-            {/* Live Multi-Currency Pills + Quick Mute */}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Live Multi-Currency Pills with /sec Rate */}
+            <div className="flex flex-wrap items-center gap-1.5">
               {visibleCurrencies.map((cid) => {
                 const meta = CURRENCY_META[cid];
                 const val = state.currencies[cid] ?? 0;
+                const rate = getCurrencyPassiveRate(cid);
                 return (
                   <div
                     key={cid}
                     title={`${meta.name}: ${meta.description}`}
-                    className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums ${meta.badgeBgClass}`}
+                    className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 tabular-nums ${meta.badgeBgClass}`}
                   >
                     <span>{meta.symbol}</span>
                     <span>{formatNumber(val, fmt)}</span>
-                    <span className="opacity-75 text-[10px] hidden md:inline">
-                      {meta.name}
-                    </span>
-                    <span className="opacity-75 text-[10px] md:hidden">
+                    <span className="opacity-75 text-[10px]">
                       {meta.shortName}
                     </span>
+                    {rate > 0 && (
+                      <span className="text-[10px] font-mono opacity-80 hidden xl:inline">
+                        (+{formatNumber(rate, fmt, 1)}/с)
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -1168,7 +1328,9 @@ export const App: React.FC = () => {
                 onClick={() =>
                   handleUpdateSettings({ muted: !state.settings.muted })
                 }
-                title={state.settings.muted ? 'Включить звук' : 'Выключить звук'}
+                title={
+                  state.settings.muted ? 'Включить звук' : 'Выключить звук'
+                }
                 className="p-2 rounded-xl sci-subtle hover:bg-indigo-500/20 transition"
               >
                 {state.settings.muted ? (
@@ -1234,11 +1396,11 @@ export const App: React.FC = () => {
             ) : state.unlocked.prestige ? (
               <div
                 onClick={() => setActiveTab('prestige')}
-                title="Разблокируется в Древе Престижа за 1 Осколок Престижа!"
+                title="Разблокируется в Древе Престижа (3 PS)"
                 className="px-3.5 py-2 rounded-xl text-xs font-semibold sci-subtle opacity-70 hover:opacity-100 flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
-                <span>RNG (в Престиже)</span>
+                <span>RNG (3 PS в Престиже)</span>
               </div>
             ) : null}
 
@@ -1247,7 +1409,7 @@ export const App: React.FC = () => {
                 active={activeTab === 'modules'}
                 onClick={() => setActiveTab('modules')}
                 icon={<Atom className="w-4 h-4" />}
-                label="Модули и Алхимия"
+                label="Модули и Кузница"
               />
             )}
 
@@ -1287,13 +1449,14 @@ export const App: React.FC = () => {
 
         {activeTab === 'upgrades' && state.unlocked.upgrades && (
           <UpgradeTreeCanvas
+            state={state}
             nodes={CORE_TREE_NODES}
             levels={state.coreTree}
             currencies={state.currencies}
             numberFormat={fmt}
-            onBuyNode={(id, max) => handleBuyTreeNode('core', id, max)}
+            onBuyNode={(id, mode) => handleBuyTreeNode('core', id, mode)}
             title="Древо Прокачек Ядра Setiss"
-            subtitle="Развивай силу клика, орбитальные генераторы, новые валюты и открой Врата Престижа"
+            subtitle={`${CORE_TREE_NODES.length} узлов развития, гибридные многовалютные прокачки, вечные узлы и условия Престижа`}
             headerRight={
               (state.prestigeTree['p_autobuy_core'] ?? 0) >= 1 ? (
                 <button
@@ -1323,8 +1486,8 @@ export const App: React.FC = () => {
             state={state}
             derived={derived}
             onPerformPrestige={handlePerformPrestige}
-            onBuyPrestigeNode={(id, max) =>
-              handleBuyTreeNode('prestige', id, max)
+            onBuyPrestigeNode={(id, mode) =>
+              handleBuyTreeNode('prestige', id, mode)
             }
           />
         )}
@@ -1361,8 +1524,10 @@ export const App: React.FC = () => {
             state={state}
             derived={derived}
             onBuyModule={handleBuyModule}
+            onForgeRecipe={handleForgeRecipe}
             onBuyLuckPotion={handleBuyLuckPotion}
             onBuyCoreSurge={handleBuyCoreSurge}
+            onBuyQuantumStorm={handleBuyQuantumStorm}
           />
         )}
 
