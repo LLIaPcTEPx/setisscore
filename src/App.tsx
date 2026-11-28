@@ -172,12 +172,15 @@ export const App: React.FC = () => {
   // Sync Theme Mode: system ('Основной по браузеру'), light ('Светлый'), dark ('Тёмный')
   useEffect(() => {
     const root = document.documentElement;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const media =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
 
     const applyTheme = () => {
       const mode = state.settings.theme;
       const isDark =
-        mode === 'dark' || (mode === 'system' && media.matches);
+        mode === 'dark' || (mode === 'system' && (media ? media.matches : true));
       if (isDark) {
         root.classList.add('dark');
       } else {
@@ -186,8 +189,11 @@ export const App: React.FC = () => {
     };
 
     applyTheme();
-    media.addEventListener('change', applyTheme);
-    return () => media.removeEventListener('change', applyTheme);
+    if (media?.addEventListener) {
+      media.addEventListener('change', applyTheme);
+      return () => media.removeEventListener('change', applyTheme);
+    }
+    return undefined;
   }, [state.settings.theme]);
 
   // Sync Audio Engine settings
@@ -1028,7 +1034,11 @@ export const App: React.FC = () => {
   }, []);
 
   const handleHardReset = useCallback(() => {
-    localStorage.removeItem(SAVE_STORAGE_KEY);
+    try {
+      localStorage.removeItem(SAVE_STORAGE_KEY);
+    } catch {
+      // ignore storage access errors
+    }
     const fresh = createInitialGameState();
     setState(fresh);
     setActiveTab('core');

@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Setiss Core Incremental (SCI)</title>
+    <style id="sci-boot-style">
+      html, body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: #060919;
+      }
+      html:not(.dark), html:not(.dark) body {
+        background-color: #eef4ff;
+      }
+    </style>
     <link
       rel="icon"
       type="image/svg+xml"
@@ -13,5 +23,23 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <script id="sci-dev-fallback">
+      // Shown only if raw root index.html is opened without Vite dev server
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length === 0 && !window.__vite_plugin_react_preamble_installed__) {
+            root.innerHTML =
+              '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;color:#f1f5ff;background:#060919;">' +
+              '<div style="max-width:480px;padding:28px;border-radius:24px;background:#101734;border:1px solid rgba(99,102,241,0.4);text-align:center;">' +
+              '<h2 style="margin:0 0 10px;font-size:22px;background:linear-gradient(135deg,#38bdf8,#818cf8,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Setiss Core Incremental (SCI)</h2>' +
+              '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#b4c2e4;">Вы открыли исходный файл <code>index.html</code> из корня проекта без dev-сервера. Скомпилированная игра находится в папке <strong>dist/index.html</strong>!</p>' +
+              '<a href="./dist/index.html" style="display:inline-block;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1,#8b5cf6);box-shadow:0 6px 20px rgba(99,102,241,0.5);">Открыть скомпилированную игру (dist/index.html) →</a>' +
+              '<p style="margin:16px 0 0;font-size:12px;color:#6e7fa8;">Или запустите в терминале: <code>npm run dev</code> / <code>npm run preview</code></p>' +
+              '</div></div>';
+          }
+        }, 450);
+      });
+    </script>
   </body>
 </html>

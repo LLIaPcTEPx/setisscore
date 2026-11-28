@@ -34,3 +34,5 @@ npm run dev
 ```bash
 npm run build
 ```
+
+После компиляции готовая игра находится в папке **`dist/index.html`** — её можно открыть напрямую двойным кликом в браузере (`file://`), запустить через `npm run preview`, Live Server или задеплоить на GitHub Pages / любой хостинг.
