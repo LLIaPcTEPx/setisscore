@@ -2,6 +2,7 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { AURAS, AURA_MAP } from '../data/auras';
 import { PRESTIGE_TREE_MAP } from '../data/prestigeUpgrades';
 import { CORE_TREE_MAP } from '../data/upgrades';
+import { countSolvedSecrets } from '../data/secrets';
 import { MODULE_UPGRADES } from '../data/workshopUpgrades';
 import {
   AuraDef,
@@ -48,7 +49,14 @@ export function createDefaultSettings(): GameSettings {
 
 export function createInitialGameState(): GameState {
   return {
-    version: 2,
+    version: 3,
+    floor: 1,
+    floor2Unlocked: false,
+    floor2Tree: {},
+    secrets: {},
+    secretFlags: {},
+    floor2Achievements: {},
+    grandSecretArmed: false,
     currencies: {
       points: 0,
       coreEnergy: 0,
@@ -58,6 +66,7 @@ export function createInitialGameState(): GameState {
       quantumPlasma: 0,
       starlightIngots: 0,
       voidCores: 0,
+      ash: 0,
     },
     unlocked: {
       upgrades: false,
@@ -100,6 +109,8 @@ export function createInitialGameState(): GameState {
       totalIngotsForged: 0,
       totalVoidCoresForged: 0,
       playTimeSec: 0,
+      shadowClicks: 0,
+      totalAshEarned: 0,
     },
     settings: createDefaultSettings(),
     lastSavedAt: Date.now(),
@@ -220,6 +231,9 @@ export function evaluateRequirement(
     case 'totalClicks':
       current = state.stats.totalClicks;
       break;
+    case 'secrets':
+      current = countSolvedSecrets(state);
+      break;
   }
   return {
     met: current >= req.target,
@@ -296,6 +310,14 @@ export interface DerivedStats {
   equippedAura: AuraDef | null;
   auraAmpMult: number;
   globalPointsMult: number;
+  ashPerClick: number;
+  ashPerSec: number;
+  shadowCritChance: number;
+  shadowCritMultiplier: number;
+  ashSecretFlat: number;
+  ashSecretMult: number;
+  echoPointsPct: number;
+  echoPrestigePct: number;
 }
 
 export function computeDerivedStats(
@@ -305,6 +327,7 @@ export function computeDerivedStats(
   const ct = state.coreTree;
   const pt = state.prestigeTree;
   const mu = state.moduleUpgrades;
+  const st2 = state.floor2Tree;
 
   const equippedAura = state.equippedAuraId
     ? AURA_MAP[state.equippedAuraId] ?? null
@@ -439,6 +462,16 @@ export function computeDerivedStats(
   // Aura & Achievements
   globalPointsMult *= ampAuraMult(equippedAura?.bonuses.pointsMult);
   globalPointsMult *= achPointsMult;
+
+  // Echo of the Second Floor (ЭТАЖ 2 тихо баффает ЭТАЖ 1)
+  const echoClickLvl = st2['s_echo_click'] ?? 0;
+  const echoGlobalLvl = st2['s_echo_global'] ?? 0;
+  const echoCrownLvl = st2['s_echo_crown'] ?? 0;
+  const echoPrestigeLvl = st2['s_echo_prestige'] ?? 0;
+  const echoPointsPct =
+    0.12 * echoClickLvl + 0.15 * echoGlobalLvl + 0.35 * echoCrownLvl;
+  const echoPrestigePct = 0.25 * echoPrestigeLvl;
+  globalPointsMult *= 1 + echoPointsPct;
 
   // Active Buffs
   const overchargeMultiplier = 2 + (mu['m_overcharge_power'] ?? 0) * 0.65;
@@ -583,6 +616,7 @@ export function computeDerivedStats(
   prestigeShardMult *= secondaryCosmicMult;
   prestigeShardMult *= ampAuraMult(equippedAura?.bonuses.prestigeMult);
   prestigeShardMult *= achPrestigeMult;
+  prestigeShardMult *= 1 + echoPrestigePct;
 
   const curPoints = state.currencies.points;
   const pendingPrestigeShards =
@@ -653,6 +687,34 @@ export function computeDerivedStats(
   essenceGainMult *= secondaryCosmicMult;
   essenceGainMult *= ampAuraMult(equippedAura?.bonuses.essenceMult);
 
+  // ЭТАЖ 2 — тень сама по себе (не сбрасывается Престижем)
+  const ashClickFlat =
+    (st2['s_root'] ?? 0) +
+    (st2['s_ash_fang'] ?? 0) +
+    (st2['s_silent_motor'] ?? 0);
+  const ashClickMult =
+    Math.pow(1.5, st2['s_umbral_focus'] ?? 0) *
+    Math.pow(2.1, st2['s_void_maw'] ?? 0) *
+    Math.pow(3, st2['s_null_crown'] ?? 0) *
+    Math.pow(4, st2['s_grand_memory'] ?? 0);
+  const ashPerClick = ashClickFlat * ashClickMult;
+  const ashPerSec =
+    (st2['s_soot_drones'] ?? 0) * 1 +
+    (st2['s_ash_fountain'] ?? 0) * 4 +
+    (st2['s_black_reactor'] ?? 0) * 18 +
+    (st2['s_ember_swarm'] ?? 0) * 60 +
+    (st2['s_silent_motor'] ?? 0) * 2;
+  const shadowCritChance = Math.min(0.5, (st2['s_crit_vein'] ?? 0) * 0.08);
+  const shadowCritMultiplier = 3 + (st2['s_pale_hand'] ?? 0);
+  const ashSecretFlat =
+    (st2['s_ink_script'] ?? 0) * 8 +
+    (st2['s_grave_pollen'] ?? 0) * 10 +
+    (st2['s_void_lexicon'] ?? 0) * 25 +
+    (st2['s_librarian'] ?? 0) * 60;
+  const ashSecretMult =
+    Math.pow(1.5, st2['s_ars_tenebrae'] ?? 0) *
+    Math.pow(2, st2['s_dark_alchemy'] ?? 0);
+
   return {
     pointsPerClick,
     pointsPerSec,
@@ -681,6 +743,14 @@ export function computeDerivedStats(
     equippedAura,
     auraAmpMult,
     globalPointsMult,
+    ashPerClick,
+    ashPerSec,
+    shadowCritChance,
+    shadowCritMultiplier,
+    ashSecretFlat,
+    ashSecretMult,
+    echoPointsPct,
+    echoPrestigePct,
   };
 }
 

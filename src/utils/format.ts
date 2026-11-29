@@ -191,4 +191,17 @@ export const CURRENCY_META: Record<CurrencyId, CurrencyMeta> = {
       'Высшая реликтовая валюта эндгейма. Создаётся слиянием Осколков Престижа, Плазмы и Слитков.',
     unlockHint: 'Узел «Разлом Пустоты» (Престижей ≥ 12)',
   },
+  ash: {
+    id: 'ash',
+    name: 'Пепел',
+    shortName: 'ASH',
+    symbol: '◼',
+    colorClass: 'text-neutral-700 dark:text-neutral-100',
+    badgeBgClass:
+      'bg-neutral-500/15 border-neutral-400/45 text-neutral-800 dark:text-neutral-100',
+    hex: '#e5e5e5',
+    description:
+      'Пепел сгоревшей вселенной. Добывается на ЭТАЖЕ 2 кликами по Теням, автоматизацией и разгадкой секретов Архива.',
+    unlockHint: 'Соберите все 20 достижений ЭТАЖА 1, чтобы открыть ЭТАЖ 2',
+  },
 };

@@ -101,6 +101,8 @@ export const CoreStage: React.FC<CoreStageProps> = ({
 
   const isCurrencyUnlocked = (cid: CurrencyId): boolean => {
     switch (cid) {
+      case 'ash':
+        return state.floor2Unlocked;
       case 'points':
         return true;
       case 'coreEnergy':

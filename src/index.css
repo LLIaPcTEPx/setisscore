@@ -153,3 +153,75 @@ html.dark .sci-gradient-text {
 .animate-shake {
   animation: shakeScreen 0.32s ease-in-out;
 }
+
+/* ============================================================
+   ЭТАЖ 2 — АРХИВ ТЕНЕЙ · чёрно-белая реальность
+   ============================================================ */
+body.floor-two-active {
+  background: #000000;
+  background-image: none;
+  transition: background-color 0.3s ease;
+}
+
+.floor-two {
+  filter: grayscale(1) contrast(1.06);
+}
+
+.floor-two ::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.floor-two ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+/* Сломанное достижение: имя постоянно рассыпается на белиберду */
+@keyframes glitchJitter {
+  0%, 100% { transform: translate(0, 0) skewX(0deg); opacity: 1; }
+  15% { transform: translate(-3px, 1px) skewX(-9deg); opacity: 0.75; }
+  30% { transform: translate(3px, -2px) skewX(7deg); opacity: 0.92; }
+  45% { transform: translate(-2px, -1px) skewX(-5deg); opacity: 0.6; }
+  60% { transform: translate(2px, 2px) skewX(10deg); opacity: 0.98; }
+  75% { transform: translate(-1px, 1px) skewX(-6deg); opacity: 0.7; }
+}
+
+.animate-glitch {
+  animation: glitchJitter 0.4s steps(2, end) infinite;
+}
+
+/* Тихо пульсирующее пятнышко-кнопка */
+@keyframes flickerSoft {
+  0%, 100% { opacity: 0.22; }
+  50% { opacity: 0.55; }
+}
+
+.animate-flicker {
+  animation: flickerSoft 2.4s ease-in-out infinite;
+}
+
+/* Неверный ответ / неверный код */
+@keyframes wrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+.animate-wrong {
+  animation: wrongShake 0.4s ease;
+}
+
+/* Теневое Ядро */
+@keyframes umbralPulse {
+  0%, 100% {
+    box-shadow: 0 0 46px rgba(255, 255, 255, 0.16), inset 0 0 34px rgba(255, 255, 255, 0.07);
+  }
+  50% {
+    box-shadow: 0 0 72px rgba(255, 255, 255, 0.3), inset 0 0 44px rgba(255, 255, 255, 0.14);
+  }
+}
+
+.animate-umbral {
+  animation: umbralPulse 3.2s ease-in-out infinite;
+}

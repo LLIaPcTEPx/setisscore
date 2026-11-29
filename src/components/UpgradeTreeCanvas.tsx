@@ -92,6 +92,26 @@ const BRANCH_STYLES: Record<
     glow: 'shadow-[0_0_28px_rgba(192,132,252,0.4)]',
     line: '#c084fc',
   },
+  shade: {
+    ring: 'border-neutral-200/80',
+    glow: 'shadow-[0_0_28px_rgba(255,255,255,0.28)]',
+    line: '#e5e5e5',
+  },
+  null: {
+    ring: 'border-neutral-400/80',
+    glow: 'shadow-[0_0_26px_rgba(212,212,212,0.26)]',
+    line: '#a3a3a3',
+  },
+  oracle: {
+    ring: 'border-neutral-100/85',
+    glow: 'shadow-[0_0_30px_rgba(255,255,255,0.34)]',
+    line: '#f5f5f5',
+  },
+  echo: {
+    ring: 'border-neutral-300/80',
+    glow: 'shadow-[0_0_26px_rgba(229,229,229,0.3)]',
+    line: '#d4d4d4',
+  },
 };
 
 type ListFilter = 'all' | 'affordable' | 'multicost' | 'gated';

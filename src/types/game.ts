@@ -6,7 +6,8 @@ export type CurrencyId =
   | 'auraEssence'
   | 'quantumPlasma'
   | 'starlightIngots'
-  | 'voidCores';
+  | 'voidCores'
+  | 'ash';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type GraphicsQuality = 'low' | 'medium' | 'high';
@@ -20,7 +21,11 @@ export type TabId =
   | 'rng'
   | 'modules'
   | 'achievements'
-  | 'settings';
+  | 'settings'
+  | 'shadow'
+  | 'shadowTree'
+  | 'secrets'
+  | 'shadowAchievements';
 
 export type TreeBranch =
   | 'center'
@@ -31,7 +36,11 @@ export type TreeBranch =
   | 'rng'
   | 'economy'
   | 'quantum'
-  | 'cosmic';
+  | 'cosmic'
+  | 'shade'
+  | 'null'
+  | 'oracle'
+  | 'echo';
 
 export interface CostItem {
   currency: CurrencyId;
@@ -46,7 +55,8 @@ export type RequirementType =
   | 'discoveredAuras'
   | 'bestAuraRarity'
   | 'crystalsClicked'
-  | 'totalClicks';
+  | 'totalClicks'
+  | 'secrets';
 
 export interface NodeRequirement {
   type: RequirementType;
@@ -56,7 +66,7 @@ export interface NodeRequirement {
 
 export interface TreeNodeDef {
   id: string;
-  tree: 'core' | 'prestige';
+  tree: 'core' | 'prestige' | 'shadow';
   name: string;
   description: string;
   branch: TreeBranch;
@@ -216,10 +226,19 @@ export interface GameStats {
   totalIngotsForged: number;
   totalVoidCoresForged: number;
   playTimeSec: number;
+  shadowClicks: number;
+  totalAshEarned: number;
 }
 
 export interface GameState {
   version: number;
+  floor: 1 | 2;
+  floor2Unlocked: boolean;
+  floor2Tree: Record<string, number>;
+  secrets: Record<string, boolean>;
+  secretFlags: Record<string, boolean>;
+  floor2Achievements: Record<string, boolean>;
+  grandSecretArmed: boolean;
   currencies: Record<CurrencyId, number>;
   unlocked: {
     upgrades: boolean;
@@ -251,4 +270,30 @@ export interface GameState {
   stats: GameStats;
   settings: GameSettings;
   lastSavedAt: number;
+}
+
+export type SecretCategory =
+  | 'cipher'
+  | 'riddle'
+  | 'math'
+  | 'logic'
+  | 'wordplay'
+  | 'music'
+  | 'meta'
+  | 'lore'
+  | 'action'
+  | 'grand';
+
+export interface SecretDef {
+  id: string;
+  index: number; // 1..100
+  name: string;
+  category: SecretCategory;
+  tier: 1 | 2 | 3 | 4 | 5;
+  description: string;
+  hint: string;
+  answer?: string;
+  altAnswers?: string[];
+  actionId?: string;
+  rewardAsh: number;
 }

@@ -42,6 +42,7 @@ interface SettingsViewProps {
   onExportSave: () => string;
   onImportSave: (raw: string) => boolean;
   onHardReset: () => void;
+  onArmGrandSecret: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -56,6 +57,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportSave,
   onImportSave,
   onHardReset,
+  onArmGrandSecret,
 }) => {
   const rngRef = useRef<HTMLDivElement | null>(null);
   const [saveCodeInput, setSaveCodeInput] = useState('');
@@ -156,7 +158,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-6 pb-2">
       {statusToast && (
         <div className="fixed bottom-5 right-5 z-50 sci-card border-cyan-400/60 px-4 py-3 rounded-2xl text-xs font-bold text-cyan-500 dark:text-cyan-300 shadow-xl flex items-center gap-2">
           <Check className="w-4 h-4" />
@@ -609,6 +611,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Тихая кнопка в самом низу угла — только ЭТАЖ 1, только если ЭТАЖ 2 открыт */}
+      {state.floor === 1 && state.floor2Unlocked && !state.grandSecretArmed && (
+        <button
+          type="button"
+          aria-label="почему здесь пробелы исчезают…"
+          title=" "
+          onClick={onArmGrandSecret}
+          className="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-neutral-300 dark:bg-white/70 opacity-30 hover:opacity-95 transition-opacity cursor-crosshair"
+          style={{ boxShadow: '0 0 5px rgba(255,255,255,0.75)' }}
+        />
+      )}
     </div>
   );
 };
