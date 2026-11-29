@@ -28,6 +28,7 @@ export function createDefaultSettings(): GameSettings {
     floatingNumbers: true,
     screenShake: true,
     backgroundParticles: true,
+    showFps: false,
     numberFormat: 'standard',
     masterVolume: 70,
     sfxVolume: 75,

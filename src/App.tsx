@@ -20,6 +20,7 @@ import { soundEngine } from './audio/soundEngine';
 import { AchievementsView } from './components/AchievementsView';
 import { CoreStage, CrystalAnomaly, FloatingPopup } from './components/CoreStage';
 import { CosmicBackground } from './components/CosmicBackground';
+import { FpsMeter } from './components/FpsMeter';
 import { Floor2AchievementsView } from './components/Floor2AchievementsView';
 import { PrestigeView } from './components/PrestigeView';
 import { RngView } from './components/RngView';
@@ -75,7 +76,28 @@ function loadSavedState(): {
   const fallback = createInitialGameState();
   try {
     const raw = localStorage.getItem(SAVE_STORAGE_KEY);
-    if (!raw) return { state: fallback, offlineEarnedPoints: 0, offlineSec: 0 };
+    if (!raw) {
+      // Первый запуск на слабом устройстве — сразу включаем «Низкое» качество
+      const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+      const navAny = nav as (Navigator & {
+        deviceMemory?: number;
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }) | undefined;
+      const weakDevice = Boolean(
+        navAny &&
+          ((navAny.hardwareConcurrency ?? 8) <= 4 ||
+            (navAny.deviceMemory ?? 8) <= 4 ||
+            navAny.connection?.saveData === true ||
+            /2g/.test(navAny.connection?.effectiveType ?? '') ||
+            window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+      );
+      if (weakDevice) {
+        fallback.settings.graphicsQuality = 'low';
+        fallback.settings.screenShake = false;
+        fallback.settings.backgroundParticles = false;
+      }
+      return { state: fallback, offlineEarnedPoints: 0, offlineSec: 0 };
+    }
     const parsed = JSON.parse(raw) as Partial<GameState>;
     const defSettings = createDefaultSettings();
 
@@ -271,6 +293,13 @@ export const App: React.FC = () => {
     document.body.classList.toggle('floor-two-active', active);
     return () => document.body.classList.remove('floor-two-active');
   }, [state.floor]);
+
+  // Низкая графика: класс на <body> снимает размытия, тени и анимации
+  useEffect(() => {
+    const active = state.settings.graphicsQuality === 'low';
+    document.body.classList.toggle('graphics-low', active);
+    return () => document.body.classList.remove('graphics-low');
+  }, [state.settings.graphicsQuality]);
 
   const switchFloor = useCallback((floor: 1 | 2) => {
     setState((prev) => {
@@ -1666,6 +1695,9 @@ export const App: React.FC = () => {
         enabled={state.settings.backgroundParticles}
         quality={state.settings.graphicsQuality}
       />
+
+      {/* FPS счётчик (Настройки → Тема и Графика → Счётчик FPS) */}
+      {state.settings.showFps && <FpsMeter />}
 
       {/* Toast Notifications */}
       <div className="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none">

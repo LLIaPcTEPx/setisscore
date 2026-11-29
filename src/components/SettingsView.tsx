@@ -152,8 +152,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     label: string;
     desc: string;
   }[] = [
-    { id: 'low', label: 'Низкое', desc: 'Максимум FPS, без лишних частиц' },
-    { id: 'medium', label: 'Среднее', desc: 'Баланс плавности и свечения' },
+    {
+      id: 'low',
+      label: 'Низкое',
+      desc: 'Для очень слабых устройств: ноль размытий, теней и анимаций',
+    },
+    {
+      id: 'medium',
+      label: 'Среднее',
+      desc: 'Баланс плавности и свечения',
+    },
     { id: 'high', label: 'Высокое', desc: 'Полные эффекты Ядра, Аур и космоса' },
   ];
 
@@ -254,6 +262,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               description="Визуальный импульс при мифических аурах и Перегрузке"
               checked={s.screenShake}
               onChange={(v) => onUpdateSettings({ screenShake: v })}
+            />
+            <ToggleRow
+              label="Счётчик FPS"
+              description="Показывать кадры в секунду и время кадра в левом нижнем углу (на очень слабых устройствах включайте «Низкое» качество графики)"
+              checked={s.showFps}
+              onChange={(v) => onUpdateSettings({ showFps: v })}
             />
             <ToggleRow
               label="Научный формат чисел (1.25e12)"

@@ -160,6 +160,7 @@ export interface GameSettings {
   floatingNumbers: boolean;
   screenShake: boolean;
   backgroundParticles: boolean;
+  showFps: boolean;
   numberFormat: NumberFormatMode;
   masterVolume: number; // 0..100
   sfxVolume: number; // 0..100
