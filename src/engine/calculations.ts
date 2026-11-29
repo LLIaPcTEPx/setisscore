@@ -689,6 +689,7 @@ export function computeDerivedStats(
 
   // ЭТАЖ 2 — тень сама по себе (не сбрасывается Престижем)
   const ashClickFlat =
+    1 + // базовый 1 Пепел за клик — иначе ЭТАЖ 2 нельзя начать
     (st2['s_root'] ?? 0) +
     (st2['s_ash_fang'] ?? 0) +
     (st2['s_silent_motor'] ?? 0);
