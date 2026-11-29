@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#060919" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#eef4ff" media="(prefers-color-scheme: light)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Setiss Core Incremental (SCI)</title>
+    <style id="sci-boot-style">
+      html, body {
+        margin: 0;
+        min-height: 100vh;
+        background-color: #060919;
+      }
+      html:not(.dark), html:not(.dark) body {
+        background-color: #eef4ff;
+      }
+    </style>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2322d3ee'/%3E%3Cstop offset='50%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='%23090d24' stroke='url(%23g)' stroke-width='4'/%3E%3Cpolygon points='32,12 48,32 32,52 16,32' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='7' fill='%23ffffff'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script id="sci-dev-fallback">
+      // Shown only if raw root index.html is opened without Vite dev server
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length === 0 && !window.__vite_plugin_react_preamble_installed__) {
+            root.innerHTML =
+              '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;color:#f1f5ff;background:#060919;">' +
+              '<div style="max-width:480px;padding:28px;border-radius:24px;background:#101734;border:1px solid rgba(99,102,241,0.4);text-align:center;">' +
+              '<h2 style="margin:0 0 10px;font-size:22px;background:linear-gradient(135deg,#38bdf8,#818cf8,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Setiss Core Incremental (SCI)</h2>' +
+              '<p style="margin:0 0 18px;font-size:14px;line-height:1.5;color:#b4c2e4;">Вы открыли исходный файл <code>index.html</code> из корня проекта без dev-сервера. Скомпилированная игра находится в папке <strong>dist/index.html</strong>!</p>' +
+              '<a href="./dist/index.html" style="display:inline-block;padding:12px 22px;border-radius:14px;text-decoration:none;font-weight:700;font-size:14px;color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1,#8b5cf6);box-shadow:0 6px 20px rgba(99,102,241,0.5);">Открыть скомпилированную игру (dist/index.html) →</a>' +
+              '<p style="margin:16px 0 0;font-size:12px;color:#6e7fa8;">Или запустите в терминале: <code>npm run dev</code> / <code>npm run preview</code></p>' +
+              '</div></div>';
+          }
+        }, 450);
+      });
+    </script>
+  </body>
+</html>
