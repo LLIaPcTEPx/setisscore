@@ -81,6 +81,27 @@ DEFAULT_PORT = 8080
 DEFAULT_NAME = "Setiss Core Incremental (SCI)"
 SDK_PACKAGE = "cloudpub-python-sdk"
 
+# Ожидаемые «ошибки» сети — клиент просто ушёл (закрыл вкладку, туннель CloudPub
+# оборвал соединение, браузер отменил дублирующий запрос). Это не падение сервера.
+_EXPECTED_DISCONNECTS = (
+    ConnectionAbortedError,
+    ConnectionResetError,
+    BrokenPipeError,
+    TimeoutError,
+)
+
+
+def _is_expected_disconnect(exc: BaseException | None) -> bool:
+    if exc is None:
+        return False
+    if isinstance(exc, _EXPECTED_DISCONNECTS):
+        return True
+    # На Windows тот же разрыв часто приходит как OSError с WinError 10053/10054/10058
+    winerror = getattr(exc, "winerror", None)
+    if isinstance(exc, OSError) and winerror in (10053, 10054, 10058):
+        return True
+    return False
+
 
 def log(msg: str) -> None:
     print(f"[sci-cloudpub] {msg}", flush=True)
@@ -127,8 +148,28 @@ def run_build() -> None:
         sys.exit(2)
 
 
+class SciHTTPServer(http.server.ThreadingHTTPServer):
+    """Threading HTTP-сервер, который не паникует при разрыве клиента.
+
+    На Windows закрытый/оборванный клиентом сокет прилетает как
+    ConnectionAbortedError [WinError 10053] или ConnectionResetError [WinError 10054]
+    прямо из copyfile(). Базовый socketserver в этом случае печатает полный traceback
+    через handle_error — пугающе, но безвредно. Мы такие разрывы молча проглатываем,
+    остальные ошибки — печатаем как раньше.
+    """
+
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def handle_error(self, request, client_address):  # noqa: D102
+        exc = sys.exc_info()[1]
+        if _is_expected_disconnect(exc):
+            return
+        super().handle_error(request, client_address)
+
+
 class SciStaticHandler(http.server.SimpleHTTPRequestHandler):
-    """Статика dist/ с корректными MIME-типами и фолбэком на index.html."""
+    """Статика dist/ с корректными MIME-типами, кэш-заголовками и фолбэком на index.html."""
 
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
@@ -154,6 +195,16 @@ class SciStaticHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, directory=None, **kwargs):
         super().__init__(*args, directory=str(directory or DIST_DIR), **kwargs)
 
+    def end_headers(self):  # кэш: ассеты с хэшем — надолго, index.html — всегда свежий
+        path = self.path.split("?")[0].lower()
+        if path.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        elif path.endswith((".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff2")):
+            self.send_header("Cache-Control", "public, max-age=86400")
+        else:
+            self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
     def log_message(self, format, *args):  # noqa: A002 - у родителя такое же имя
         if getattr(self.server, "verbose", False):
             super().log_message(format, *args)
@@ -169,10 +220,10 @@ class SciStaticHandler(http.server.SimpleHTTPRequestHandler):
         return super().send_head()
 
 
-def start_static_server(port: int, verbose: bool) -> http.server.ThreadingHTTPServer:
+def start_static_server(port: int, verbose: bool) -> SciHTTPServer:
     mimetypes.init()
     handler = functools.partial(SciStaticHandler, directory=DIST_DIR)
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    server = SciHTTPServer(("127.0.0.1", port), handler)
     server.verbose = verbose  # type: ignore[attr-defined]
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, name="sci-static", daemon=True)
